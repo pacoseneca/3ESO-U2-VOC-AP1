@@ -1,0 +1,250 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Geo-Vocab Challenge 🌍</title>
+<script src="https://cdn.tailwindcss.com"></script>
+<style>
+body {
+  font-family: 'Courier New', monospace;
+  background: linear-gradient(-45deg,#0f172a,#1e3a8a,#0c4a6e,#1e293b);
+  background-size: 400% 400%;
+  animation: gradientShift 10s ease infinite;
+  overflow: hidden;
+}
+@keyframes gradientShift {
+  0%{background-position:0% 50%}
+  50%{background-position:100% 50%}
+  100%{background-position:0% 50%}
+}
+.neon {text-shadow:0 0 10px #38bdf8,0 0 20px #0ea5e9,0 0 30px #0ea5e9;}
+.btn-glow {
+  box-shadow:0 0 10px rgba(59,130,246,.6),inset 0 0 5px rgba(59,130,246,.4);
+  transition:all .2s ease-in-out;
+}
+.btn-glow:hover {transform:scale(1.05);}
+.feedback-correct{color:#22c55e;text-shadow:0 0 10px #22c55e;}
+.feedback-incorrect{color:#ef4444;text-shadow:0 0 10px #ef4444;}
+#progress-ring circle{
+  stroke-dasharray:283;
+  stroke-dashoffset:calc(283 - (283 * var(--progress,0))/100);
+  transition:stroke-dashoffset .5s ease;
+}
+.particle{position:absolute;border-radius:50%;opacity:.5;background:rgba(255,255,255,.2);animation:float 6s infinite ease-in-out;}
+@keyframes float{0%,100%{transform:translateY(0)}50%{transform:translateY(-20px)}}
+/* Imagen de la Tierra */
+#earth-container {
+  position: fixed;
+  inset: 0;
+  background: url('https://upload.wikimedia.org/wikipedia/commons/9/97/The_Earth_seen_from_Apollo_17.jpg') center/cover no-repeat;
+  opacity: 0.05;
+  transition: opacity 1s ease;
+  z-index: 0;
+  filter: brightness(0.4);
+}
+</style>
+</head>
+<body class="text-gray-200 flex items-center justify-center min-h-screen relative">
+
+<!-- Imagen de fondo que se revela -->
+<div id="earth-container"></div>
+
+<!-- Fondo de partículas -->
+<div id="particles" class="absolute inset-0 overflow-hidden pointer-events-none z-0"></div>
+
+<!-- Tarjeta principal -->
+<div class="w-full max-w-2xl bg-gray-800/90 rounded-2xl shadow-2xl border border-cyan-600 backdrop-blur-lg p-6 relative z-10">
+  <header class="text-center mb-4">
+    <h1 class="text-4xl font-bold text-cyan-400 neon mb-2">🌍 Geo-Vocab Challenge</h1>
+    <p class="text-gray-400 text-sm">Discover the Earth as you learn Geography vocabulary</p>
+  </header>
+
+  <!-- Progreso -->
+  <div class="flex justify-center mb-6 relative">
+    <svg id="progress-ring" class="w-24 h-24 rotate-[-90deg]" viewBox="0 0 100 100">
+      <circle cx="50" cy="50" r="45" stroke="#1e3a8a" stroke-width="10" fill="none"/>
+      <circle cx="50" cy="50" r="45" stroke="#06b6d4" stroke-width="10" fill="none" stroke-linecap="round"/>
+    </svg>
+    <div id="progress-text" class="absolute text-2xl font-bold text-cyan-400 mt-8">0%</div>
+  </div>
+
+  <!-- Clue -->
+  <div class="mb-4">
+    <label class="text-sm text-gray-400 font-semibold">Clue:</label>
+    <div id="clue" class="bg-gray-700 border border-gray-600 rounded-lg p-4 text-yellow-300 text-lg">Loading...</div>
+  </div>
+
+  <div id="hint" class="text-cyan-300 text-center text-xl font-bold mb-4 h-6"></div>
+
+  <input id="input" type="text" placeholder="Type your answer..." class="w-full bg-gray-700 border border-gray-600 rounded-lg p-3 text-lg text-white focus:outline-none focus:ring-2 focus:ring-cyan-500 mb-4"/>
+
+  <p id="feedback" class="text-center text-2xl font-bold min-h-[2.5rem] mb-4"></p>
+
+  <div class="grid grid-cols-3 gap-3">
+    <button id="hintBtn" class="btn-glow bg-cyan-600 rounded-lg py-3 font-bold text-white">Hint</button>
+    <button id="checkBtn" class="btn-glow bg-green-600 rounded-lg py-3 font-bold text-white">Check</button>
+    <button id="nextBtn" class="btn-glow bg-blue-600 rounded-lg py-3 font-bold text-white" disabled>Next</button>
+  </div>
+
+  <div class="flex justify-between mt-6 text-sm">
+    <button id="restartBtn" class="btn-glow bg-red-700 rounded-lg py-2 px-4 text-white font-bold">Restart</button>
+    <button id="exportBtn" class="btn-glow bg-gray-700 rounded-lg py-2 px-4 text-white font-bold">Export CSV</button>
+  </div>
+</div>
+
+<!-- Modal final -->
+<div id="modal" class="fixed inset-0 bg-black/80 hidden items-center justify-center z-50">
+  <div class="bg-gray-800 border border-green-500 rounded-xl p-8 text-center">
+    <h2 class="text-3xl font-bold text-green-400 mb-3">🎉 Excellent!</h2>
+    <p class="text-gray-300 mb-4">You have completed all vocabulary words and revealed the Earth!</p>
+    <button id="playAgain" class="bg-green-600 hover:bg-green-700 text-white font-bold py-3 px-6 rounded-lg">Play Again</button>
+  </div>
+</div>
+
+<!-- Sonidos -->
+<audio id="sound-correct" src="https://cdn.pixabay.com/download/audio/2022/03/15/audio_b5d74bb7d8.mp3?filename=correct-2-46134.mp3"></audio>
+<audio id="sound-wrong" src="https://cdn.pixabay.com/download/audio/2022/03/15/audio_9633d4a1d3.mp3?filename=wrong-2-46134.mp3"></audio>
+<audio id="sound-win" src="https://cdn.pixabay.com/download/audio/2022/03/15/audio_91252d9e17.mp3?filename=success-fanfare-trumpets-6185.mp3"></audio>
+
+<script>
+document.addEventListener("DOMContentLoaded", () => {
+
+  const vocabOriginal = [
+    {word:'GEOSPHERE',definition:'The solid part of the Earth.'},
+    {word:'CRUST',definition:'Outermost layer of the geosphere.'},
+    {word:'MANTLE',definition:'Layer 2,900 km thick made of rock and magma.'},
+    {word:'CORE',definition:'Innermost layer, very hot, mostly iron.'},
+    {word:'MOUNTAINS',definition:'High landforms with steep slopes.'},
+    {word:'VALLEY',definition:'Low area between mountains.'},
+    {word:'PLAIN',definition:'Flat or slightly undulating land.'},
+    {word:'PLATEAU',definition:'Elevated flat land.'},
+    {word:'EROSION',definition:'Process that wears away landforms.'},
+    {word:'ATOLLS',definition:'Ring-shaped coral reefs around a volcano.'}
+  ];
+
+  let vocab = [];
+  let index = 0;
+  let correct = 0;
+
+  const clue = document.getElementById('clue');
+  const hint = document.getElementById('hint');
+  const input = document.getElementById('input');
+  const feedback = document.getElementById('feedback');
+  const nextBtn = document.getElementById('nextBtn');
+  const hintBtn = document.getElementById('hintBtn');
+  const checkBtn = document.getElementById('checkBtn');
+  const restartBtn = document.getElementById('restartBtn');
+  const exportBtn = document.getElementById('exportBtn');
+  const modal = document.getElementById('modal');
+  const playAgain = document.getElementById('playAgain');
+  const ring = document.querySelector('#progress-ring circle:nth-child(2)');
+  const progressText = document.getElementById('progress-text');
+  const earth = document.getElementById('earth-container');
+  const sCorrect=document.getElementById('sound-correct');
+  const sWrong=document.getElementById('sound-wrong');
+  const sWin=document.getElementById('sound-win');
+
+  function shuffle(array){
+    for(let i=array.length-1;i>0;i--){
+      const j=Math.floor(Math.random()*(i+1));
+      [array[i],array[j]]=[array[j],array[i]];
+    }
+  }
+
+  function updateProgress(){
+    const percent=Math.round((correct/vocab.length)*100);
+    ring.style.setProperty('--progress',percent);
+    progressText.textContent=percent+'%';
+    earth.style.opacity = 0.05 + percent/100 * 0.95; // va de 0.05 a 1
+  }
+
+  function loadWord(){
+    clue.textContent=vocab[index].definition;
+    hint.textContent='';
+    feedback.textContent='';
+    input.value='';
+    input.disabled=false;
+    nextBtn.disabled=true;
+    checkBtn.disabled=false;
+    hintBtn.disabled=false;
+  }
+
+  function checkAnswer(){
+    const guess=input.value.trim().toUpperCase();
+    if(!guess)return;
+    if(guess===vocab[index].word){
+      feedback.textContent='✅ Correct!';
+      feedback.className='feedback-correct text-center text-2xl font-bold';
+      sCorrect.play();
+      correct++;
+      input.disabled=true;
+      checkBtn.disabled=true;
+      nextBtn.disabled=false;
+      updateProgress();
+    }else{
+      feedback.textContent='❌ Try again.';
+      feedback.className='feedback-incorrect text-center text-2xl font-bold';
+      sWrong.play();
+    }
+  }
+
+  function nextWord(){
+    index++;
+    if(index>=vocab.length){
+      modal.classList.remove('hidden');
+      sWin.play();
+    }else loadWord();
+  }
+
+  function showHint(){
+    hint.textContent='First letter: '+vocab[index].word[0];
+    hintBtn.disabled=true;
+  }
+
+  function restart(){
+    vocab=[...vocabOriginal];
+    shuffle(vocab);
+    index=0; correct=0;
+    updateProgress();
+    earth.style.opacity=0.05;
+    modal.classList.add('hidden');
+    loadWord();
+  }
+
+  function exportCSV(){
+    let csv='Word,Definition\n';
+    vocab.forEach(v=>csv+=`${v.word},"${v.definition}"\n`);
+    const blob=new Blob([csv],{type:'text/csv'});
+    const link=document.createElement('a');
+    link.href=URL.createObjectURL(blob);
+    link.download='vocab.csv';
+    link.click();
+  }
+
+  checkBtn.onclick=checkAnswer;
+  nextBtn.onclick=nextWord;
+  hintBtn.onclick=showHint;
+  restartBtn.onclick=restart;
+  exportBtn.onclick=exportCSV;
+  playAgain.onclick=restart;
+  input.addEventListener('keypress',e=>{if(e.key==='Enter')checkAnswer();});
+
+  restart();
+
+  // Partículas decorativas
+  const particles=document.getElementById('particles');
+  for(let i=0;i<25;i++){
+    const p=document.createElement('div');
+    p.classList.add('particle');
+    p.style.width=p.style.height=Math.random()*4+2+'px';
+    p.style.left=Math.random()*100+'%';
+    p.style.top=Math.random()*100+'%';
+    p.style.animationDelay=Math.random()*5+'s';
+    particles.appendChild(p);
+  }
+
+});
+</script>
+</body>
+</html>
